@@ -1,5 +1,9 @@
 """Rebuild from EndstoneMC/bedrock-data 7106cbdd3cd937f343520f03234d01b117311a91."""
 import argparse
+import base64
+import io
+
+import nbtlib
 import hashlib
 import json
 import re
@@ -106,6 +110,13 @@ tags = {}
 for item in sorted(items, key=lambda i: i["name"]):
     name = item["name"]
     required[name] = dict(component_based=item["component_based"], runtime_id=item["id"], version=item["version"])
+    if item.get("components"):
+        compound = nbtlib.parse_nbt(item["components"])
+        if not isinstance(compound, nbtlib.Compound):
+            raise ValueError(f"Invalid component root for {name}")
+        buffer = io.BytesIO()
+        nbtlib.File({"components": compound}).write(buffer, byteorder="little")
+        required[name]["component_nbt"] = base64.b64encode(buffer.getvalue()).decode("ascii")
     for tag in item.get("tags", []):
         tags.setdefault(tag, []).append(name)
 if len(required) != 2109 or len(set(i["id"] for i in items)) != len(items):
